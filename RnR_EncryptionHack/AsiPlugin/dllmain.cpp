@@ -2,6 +2,7 @@
 
 #include <windows.h>
 #include <iostream>
+#include <cstring>
 #include "CPatch.h"
 
 using namespace std;
@@ -32,6 +33,11 @@ char is_in_retail_mode(){
 
 bool __cdecl is_rnr_encrypt_format(const char *a1, signed int a2){
 	return true;
+}
+
+static bool is_gold_build() {
+	static const BYTE kSig[9] = { 0xB9, 0x04, 0x00, 0x00, 0x00, 0x39, 0x4C, 0x24, 0x08 };
+	return memcmp(reinterpret_cast<const void*>(0x11D90F0), kSig, sizeof(kSig)) == 0;
 }
 
 DWORD *__cdecl decryptionFunction(void *fileBufPtr, int fileSize, void *outputPtr){
@@ -79,10 +85,15 @@ BOOL WINAPI DllMain(HINSTANCE hinstDLL,DWORD fdwReason,LPVOID lpvReserved)
 	{
 		case DLL_PROCESS_ATTACH:
 		{
-			//main decryption function
-			CPatch::RedirectJump(0x11C8110, &decryptionFunction);
-			//always true because otherwise game will not work with decrypted files
-			CPatch::RedirectJump(0x11C7DF0, &is_rnr_encrypt_format);
+			if (is_gold_build()) {
+				//always true because otherwise game will not work with decrypted files
+				CPatch::RedirectJump(0x11D90F0, &is_rnr_encrypt_format);
+			} else {
+				//main decryption function
+				CPatch::RedirectJump(0x11C8110, &decryptionFunction);
+				//always true because otherwise game will not work with decrypted files
+				CPatch::RedirectJump(0x11C7DF0, &is_rnr_encrypt_format);
+			}
 
 			//DisplayConsole();
 
